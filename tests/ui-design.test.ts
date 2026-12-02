@@ -1,12 +1,8 @@
-import { readFileSync } from "node:fs";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { KeybindingsManager, TUI_KEYBINDINGS, visibleWidth } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as stashUI from "../packages/pi-prompt-stash/src/ui.js";
-import * as usageUI from "../packages/pi-usage/src/ui.js";
+import * as ui from "../packages/pi-prompt-stash/src/ui.js";
 import { StashPicker } from "../packages/pi-prompt-stash/src/picker.js";
-import { UsageView } from "../packages/pi-usage/src/view.js";
-import { row, snapshot } from "../packages/pi-usage/tests/fixtures.js";
 
 const theme = { fg: (_: string, text: string) => text, bg: (_: string, text: string) => text, bold: (text: string) => text } as Theme;
 const keys = new KeybindingsManager(TUI_KEYBINDINGS);
@@ -18,11 +14,7 @@ const stashes = [
 const plain = (lines: string[]) => lines.map((line) => line.replace(/\x1b\[0m/g, "").trimEnd()).join("\n");
 afterEach(() => vi.restoreAllMocks());
 
-it("keeps the small design primitives mirrored without cross-package runtime imports", () => {
-  expect(readFileSync(new URL("../packages/pi-prompt-stash/src/ui.ts", import.meta.url), "utf8"))
-    .toBe(readFileSync(new URL("../packages/pi-usage/src/ui.ts", import.meta.url), "utf8"));
-});
-describe.each([["stash", stashUI], ["usage", usageUI]] as const)("%s design primitives", (_name, ui) => {
+describe("stash design primitives", () => {
   it("pins a body row and an exit hint at tiny heights, without overflowing Unicode widths", () => {
     for (const width of [0, 1, 8, 20, 23, 24, 40, 80, 120]) for (const height of [1, 2, 3, 5, 9, 10, 12, 24]) {
       const lines = ui.panel(theme, width, height, () => ["Title", "Search", "Rule"], () => ["Rule", "Status", "Esc Close"], () => ["\uD55C\uAE00 👩‍💻 row"]);
@@ -72,15 +64,6 @@ describe("UI layout previews", () => {
   it.each([100, 52])("Stash at %s columns", (width) => {
     vi.spyOn(Date.prototype, "toLocaleString").mockReturnValue("Oct 19, 13:00");
     const view = new StashPicker({ stashes, theme, keybindings: keys, height: () => 20, render: vi.fn(), done: vi.fn() });
-    expect(plain(view.render(width))).toMatchSnapshot();
-    view.handleInput("?"); const help = view.render(width);
-    expect(help[0]).toMatch(/^╭.*╮$/); expect(help.at(-1)).toMatch(/^╰.*╯$/);
-  });
-  it.each([112, 52])("Usage at %s columns", async (width) => {
-    vi.spyOn(Date.prototype, "toLocaleTimeString").mockReturnValue("13:00");
-    const view = new UsageView({ cwd: "/project", period: "all", theme, keybindings: keys, height: () => 20, render: vi.fn(), close: vi.fn(),
-      load: async () => snapshot([row({ provider: "openai", model: "gpt-5", cost: 1.84 }), row({ provider: "anthropic", model: "sonnet", key: "b", cost: 0.72 })]) });
-    await view.refresh(); view.handleInput("\r");
     expect(plain(view.render(width))).toMatchSnapshot();
     view.handleInput("?"); const help = view.render(width);
     expect(help[0]).toMatch(/^╭.*╮$/); expect(help.at(-1)).toMatch(/^╰.*╯$/);

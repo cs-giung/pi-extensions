@@ -62,6 +62,8 @@ export async function fetchCodexUsage(
   });
 
   if (!response.ok) {
+    // Release the unread body without delaying or masking HTTP diagnostics.
+    void response.body?.cancel().catch(() => {});
     throw new CodexUsageHttpError(response.status, response.headers.get("retry-after"));
   }
 
@@ -159,11 +161,15 @@ function parseSubscriptionToken(accessToken: string): { accountId: string; expir
   return { accountId, expiresAt: typeof claims?.exp === "number" ? claims.exp * 1000 : undefined };
 }
 
+export function isSparkModel(modelId: string): boolean {
+  return modelId.toLowerCase().includes("spark");
+}
+
 export function parseCodexUsage(payload: unknown, modelId: string, capturedAt: number): CodexUsage {
   const root = asRecord(payload);
   if (!root) throw new Error("Codex usage response was not an object");
 
-  const spark = modelId.toLowerCase().includes("spark");
+  const spark = isSparkModel(modelId);
   const bucket = spark ? findSparkBucket(root.additional_rate_limits) : asRecord(root.rate_limit);
   if (!bucket) throw new Error(`Codex usage response had no ${spark ? "Spark" : "Codex"} quota bucket`);
 

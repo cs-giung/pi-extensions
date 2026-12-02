@@ -1,6 +1,6 @@
 # pi-codex-fast
 
-Session-scoped Codex Fast mode requests for Pi 1.6.0. Disabled by default; no model calls are made by the extension itself.
+Session-scoped Codex Fast mode requests for Pi 1.7.0. Disabled by default; no model calls are made by the extension itself.
 
 ## Install
 
@@ -8,7 +8,7 @@ From this repository, the root Pi package already includes this extension. For u
 
 ```bash
 cd ~/git/pi-extensions
-npm install
+npm ci
 pi install ~/git/pi-extensions/packages/pi-codex-fast
 ```
 
@@ -35,7 +35,7 @@ The footer displays **Fast requested**, not confirmed activation. **Fast paused*
 - Preserves the complete request except `service_tier` while enabled; reasoning effort and model selection do not change. `/thinking low` is not Fast mode. While disabled it does not remove or override a tier supplied elsewhere, so `/fast off` cannot disable another extension's priority setting.
 - Does not read or modify Codex CLI `config.toml`, Pi settings, or the managed Pi installation. It does not implement Ultrafast mode or recalculate Pi's recorded cost estimates. Historical costs are not a subscription invoice.
 - Pi's payload hook exposes the selected model, not the actual request provider. The payload's model must match the selected model ID; differently routed payloads are skipped. Do not combine this with an extension that secretly routes the same model ID to another provider, replaces authentication, or overwrites the tier afterward. Such changes cannot be reliably detected here.
-- Applies only to requests that invoke this session's Pi payload hook. It does not propagate the preference to independent Council/Aufheben child sessions, direct provider calls, or requests that bypass that hook. An already dispatched request is not changed by a toggle.
+- Applies only to requests that invoke this session's Pi payload hook. It does not propagate the preference to independent sessions, direct provider calls, or requests that bypass that hook. An already dispatched request is not changed by a toggle.
 
 ## Persistence
 

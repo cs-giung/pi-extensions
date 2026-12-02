@@ -90,7 +90,7 @@ PI_CODING_AGENT_DIR="$(mktemp -d)" pi --no-extensions -e ./packages/pi-prompt-st
 4. Run `/reload` and `/new`; verify saved prompts remain. Change the shortcut, reload, and test the new binding.
 5. Cancel `/stash clear`, verify nothing changed, then confirm it and check the widget disappears.
 
-Automated tests cover persistence and upstream format reads, invalid-file refusal, rename failures, cooperating writers and locks, lossless restoration, destructive confirmations, shortcut validation, mode guards, shutdown cancellation, Unicode width, narrow layouts, preview scrolling, search, and picker actions. Interactive rendering/terminal shortcut behavior should also be smoke-tested in a real terminal. Wide/narrow layout snapshots and the shared presentation rules are tested in the repository root's `tests/ui-design.test.ts`; see [UI design notes](../../docs/ui-design.md).
+Automated tests cover persistence and upstream format reads, invalid-file refusal, rename failures, cooperating writers and locks, lossless restoration, destructive confirmations, shortcut validation, mode guards, shutdown cancellation, Unicode width, narrow layouts, preview scrolling, search, and picker actions. Interactive rendering/terminal shortcut behavior should also be smoke-tested in a real terminal. Wide/narrow layout snapshots and the picker’s presentation rules are tested in the repository root's `tests/ui-design.test.ts`; see [UI design notes](../../docs/ui-design.md).
 
 ## License
 

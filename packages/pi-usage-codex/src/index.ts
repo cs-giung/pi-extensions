@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { CodexAuthUnavailableError, CodexUsageHttpError, fetchCodexUsage, type CodexUsage } from "./api.js";
+import { CodexAuthUnavailableError, CodexUsageHttpError, fetchCodexUsage, isSparkModel, type CodexUsage } from "./api.js";
 import { formatCodexError, formatCodexStatus } from "./format.js";
 
 export interface CodexUsageExtensionOptions {
@@ -91,7 +91,7 @@ export default function codexUsageExtension(pi: ExtensionAPI, options: CodexUsag
             ? "Response parsing failed." : "Network or credential-resolution failure.";
         context.ui.setStatus(key, cached
           ? `${formatCodexStatus(cached, context.ui.theme)} ${context.ui.theme.fg("dim", "(stale)")}`
-          : formatCodexError(modelId.includes("spark") ? "spark" : "codex", context.ui.theme));
+          : formatCodexError(isSparkModel(modelId) ? "spark" : "codex", context.ui.theme));
       }
     } finally {
       activeRequest = undefined;
@@ -103,7 +103,7 @@ export default function codexUsageExtension(pi: ExtensionAPI, options: CodexUsag
   const select = (ctx: ExtensionContext, model = ctx.model): void => {
     context = ctx;
     // Keep the regular subscription visible on every provider; Spark has its own bucket.
-    const next = (model?.provider === "openai" || model?.provider === "openai-codex") && model.id.toLowerCase().includes("spark")
+    const next = (model?.provider === "openai" || model?.provider === "openai-codex") && isSparkModel(model.id)
       ? model.id : "codex";
     if (next !== modelId) {
       modelId = next;

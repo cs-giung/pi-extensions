@@ -32,7 +32,11 @@ export async function fetchZaiUsage(
     headers: { accept: "application/json", authorization: `Bearer ${apiKey}` },
     signal: AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]),
   });
-  if (!response.ok) throw new ZaiUsageHttpError(response.status, response.headers.get("retry-after"));
+  if (!response.ok) {
+    // Release the unread body without delaying or masking HTTP diagnostics.
+    void response.body?.cancel().catch(() => {});
+    throw new ZaiUsageHttpError(response.status, response.headers.get("retry-after"));
+  }
   return parseZaiUsage(await response.json());
 }
 

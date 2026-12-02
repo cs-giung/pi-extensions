@@ -57,6 +57,8 @@ export async function fetchDeepSeekUsage(
   });
 
   if (!response.ok) {
+    // Release the unread body without delaying or masking HTTP diagnostics.
+    void response.body?.cancel().catch(() => {});
     throw new DeepSeekUsageHttpError(response.status, response.headers.get("retry-after"));
   }
 

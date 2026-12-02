@@ -5,6 +5,8 @@ import type { TUI } from "@earendil-works/pi-tui";
 
 const WIDGET_KEY = "pi-message-timestamps-render-hook";
 const MESSAGE_TYPES = ["user", "assistant"] as const;
+const PERSISTENCE_POLL_MS = 25;
+const MAX_PERSISTENCE_POLLS = 200;
 
 /** Local wall-clock time, with a date so restored history is unambiguous. */
 export function formatTimestamp(timestamp: string): string | undefined {
@@ -36,7 +38,8 @@ export function appendTimestamp(markdown: string, label: string): string {
 interface LiveMessage {
   role: "user" | "assistant";
   startIndex: number;
-  completed: boolean;
+  // Undefined disables entry lookup; zero still allows a later lifecycle check.
+  pollsLeft: number | undefined;
   entry: SessionEntry | undefined;
 }
 
@@ -44,11 +47,11 @@ export default function messageTimestamps(pi: ExtensionAPI): void {
   let context: ExtensionContext | undefined;
   let tui: TUI | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const pending = new Set<LiveMessage>();
+  const pending = new Map<LiveMessage["role"], LiveMessage>();
   const active = new Map<LiveMessage["role"], LiveMessage>();
 
   function resolveEntry(live: LiveMessage): SessionEntry | undefined {
-    if (live.entry || !live.completed || !context) return live.entry;
+    if (live.entry || live.pollsLeft === undefined || !context) return live.entry;
     // Pi appends messages in lifecycle order. Remember the append position, not
     // text or message.timestamp: both can repeat, and message_end may replace
     // the finalized object. Other structural/custom entries may intervene.
@@ -77,13 +80,16 @@ export default function messageTimestamps(pi: ExtensionAPI): void {
     pi.registerMarkdownTransformer(transformer, { messageTypes: [...MESSAGE_TYPES] });
   }
 
-  function checkPersistence(): void {
-    timer = undefined;
+  function checkPersistence(retiringRole?: LiveMessage["role"]): void {
     let changed = false;
-    for (const live of pending) {
+    for (const [role, live] of pending) {
       if (resolveEntry(live)) {
-        pending.delete(live);
+        pending.delete(role);
         changed = true;
+      } else if (role === retiringRole) {
+        // The next same-role message must not supply this row's timestamp.
+        live.pollsLeft = undefined;
+        pending.delete(role);
       }
     }
     // A user row may already have been cached before a slow message_end hook
@@ -92,14 +98,33 @@ export default function messageTimestamps(pi: ExtensionAPI): void {
       tui.invalidate();
       tui.requestRender();
     }
-    if (pending.size > 0) {
-      timer = setTimeout(checkPersistence, 25);
+  }
+
+  function pollPersistence(): void {
+    timer = undefined;
+    checkPersistence();
+    let retry = false;
+    for (const live of pending.values()) {
+      live.pollsLeft = Math.max(0, (live.pollsLeft ?? 0) - 1);
+      if (live.pollsLeft > 0) retry = true;
+    }
+    if (retry) {
+      timer = setTimeout(pollPersistence, PERSISTENCE_POLL_MS);
       timer.unref();
     }
   }
 
+  function resetTracking(): void {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    for (const live of pending.values()) live.pollsLeft = undefined;
+    pending.clear();
+    active.clear();
+  }
+
   register();
   pi.on("session_start", (_event, ctx) => {
+    resetTracking();
     if (ctx.mode !== "tui") return;
     context = ctx;
     // A zero-height widget obtains the public TUI render/invalidation handle;
@@ -112,10 +137,11 @@ export default function messageTimestamps(pi: ExtensionAPI): void {
   });
   pi.on("message_start", (event) => {
     if (!context || (event.message.role !== "user" && event.message.role !== "assistant")) return;
+    checkPersistence(event.message.role);
     const live: LiveMessage = {
       role: event.message.role,
       startIndex: context.sessionManager.getEntries().length,
-      completed: false,
+      pollsLeft: undefined,
       entry: undefined,
     };
     active.set(live.role, live);
@@ -126,21 +152,23 @@ export default function messageTimestamps(pi: ExtensionAPI): void {
     const live = active.get(event.message.role);
     if (!live) return;
     active.delete(live.role);
-    live.completed = true;
-    pending.add(live);
+    live.pollsLeft = MAX_PERSISTENCE_POLLS;
+    pending.set(live.role, live);
     // message_end extensions run before SessionManager.appendMessage(). Yield
     // instead of inventing an approximate completion time or blocking the hook.
     if (!timer) {
-      timer = setTimeout(checkPersistence, 0);
+      timer = setTimeout(pollPersistence, 0);
       timer.unref();
     }
   });
-  pi.on("session_tree", () => register());
+  // A very slow message_end hook may finish after the polling budget expires.
+  pi.on("agent_settled", () => checkPersistence());
+  pi.on("session_tree", () => {
+    resetTracking();
+    register();
+  });
   pi.on("session_shutdown", (_event, ctx) => {
-    if (timer) clearTimeout(timer);
-    timer = undefined;
-    pending.clear();
-    active.clear();
+    resetTracking();
     context = undefined;
     tui = undefined;
     if (ctx.mode === "tui") ctx.ui.setWidget(WIDGET_KEY, undefined);

@@ -22,7 +22,7 @@ The repository's root package loads this extension automatically. Reload Pi afte
 pi install ~/git/pi-extensions/packages/pi-message-timestamps
 ```
 
-Do not also load a second copy of the extension. Node.js 22.19+ and Pi 1.6.0 are required; older host versions are not maintained.
+Do not also load a second copy of the extension. Node.js 22.19+ and Pi 1.7.0 are required; older host versions are not maintained.
 
 ## Behavior
 
@@ -37,7 +37,7 @@ Do not also load a second copy of the extension. Node.js 22.19+ and Pi 1.6.0 are
 
 `registerMarkdownTransformer()` receives session metadata for restored components, but not live ones. Each newly created message component snapshots the registered transformers after the `message_start` handlers. This extension registers a per-message closure at that boundary and resolves its session entry by append position and role after `message_end`. It does not guess from text, so identical prompts/answers do not share timestamps, and finalized message-object replacements are supported.
 
-A zero-height widget below the editor obtains the public TUI invalidation handle without replacing the footer or editor. A short, session-scoped timer waits for actual persistence, then invalidates cached Markdown once. This handles another extension delaying `message_end`, even if the user row was already rendered. The timer stops when persistence is found and is cancelled on shutdown/reload/session replacement. No background resources start during extension discovery.
+A zero-height widget below the editor obtains the public TUI invalidation handle without replacing the footer or editor. A session-scoped timer checks briefly for actual persistence, then invalidates cached Markdown once. If a `message_end` hook takes longer, later message or run events can still find the real entry without polling indefinitely. Unresolved live lookups are dropped on tree navigation and shutdown, including reload and session replacement. No background resources start during extension discovery.
 
 The live association relies on Pi's component snapshot and message append ordering. Tests exercise those behaviors with the real SDK and transcript components. Recheck them when upgrading Pi. Extensions that directly insert extra user/assistant session records outside the normal message lifecycle, or replace message rendering, are not supported. Earlier Markdown transformers may change the body; timestamp metadata is added to their display result only.
 

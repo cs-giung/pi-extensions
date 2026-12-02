@@ -133,6 +133,55 @@ describe("display-only message timestamps", () => {
     h.emit("session_shutdown");
   });
 
+  it("bounds unresolved polling but uses the real timestamp when the run eventually settles", async () => {
+    const h = harness(); const message = user();
+    h.emit("message_start", { message }); const live = h.snapshot();
+    h.emit("message_end", { message });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(render(live)).toBe("Body");
+    expect(h.ui.invalidate).not.toHaveBeenCalled();
+    const entry = h.manager.getEntry(h.manager.appendMessage(message))!;
+    h.emit("agent_settled");
+    expect(h.ui.invalidate).toHaveBeenCalledOnce();
+    expect(render(live)).toBe(`Body\n\n${formatTimestamp(entry.timestamp)}`);
+    expect(vi.getTimerCount()).toBe(0);
+    h.emit("session_shutdown");
+  });
+
+  it("does not attribute the next same-role message to an earlier unpersisted row", async () => {
+    const h = harness(); const missing = user();
+    h.emit("message_start", { message: missing }); const old = h.snapshot();
+    h.emit("message_end", { message: missing });
+    const next = user();
+    h.emit("message_start", { message: next }); const current = h.snapshot();
+    h.emit("message_end", { message: next }); h.manager.appendMessage(next);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(render(old)).toBe("Body");
+    expect(render(current)).toBe(`Body\n\n${label}`);
+    h.emit("session_shutdown");
+  });
+
+  it("clears pending and active live lookups on tree navigation while retaining persisted timestamps", async () => {
+    const h = harness(); const first = user();
+    h.emit("message_start", { message: first }); const persisted = h.snapshot();
+    h.emit("message_end", { message: first }); h.manager.appendMessage(first);
+    await vi.advanceTimersByTimeAsync(1);
+    const pending = user(); const streaming = assistant();
+    h.emit("message_start", { message: pending }); const abandoned = h.snapshot();
+    h.emit("message_end", { message: pending });
+    h.emit("message_start", { message: streaming });
+    expect(vi.getTimerCount()).toBe(1);
+    h.emit("session_tree");
+    h.emit("message_end", { message: streaming });
+    expect(vi.getTimerCount()).toBe(0);
+    h.manager.appendMessage(user());
+    expect(render(abandoned)).toBe("Body");
+    expect(render(persisted)).toBe(`Body\n\n${label}`);
+    expect(render(h.snapshot(), { timestamp: iso })).toBe(`Body\n\n${label}`);
+    h.emit("session_shutdown");
+  });
+
   it("cancels pending persistence checks and removes its widget on shutdown", () => {
     const h = harness(); const message = user();
     h.emit("message_start", { message }); const old = h.snapshot();

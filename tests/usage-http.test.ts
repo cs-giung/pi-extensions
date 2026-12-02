@@ -20,12 +20,22 @@ afterEach(() => vi.useRealTimers());
 
 for (const provider of providers) {
   describe(`${provider.name} HTTP retry metadata`, () => {
-    it("preserves HTTP status and Retry-After without storing response bodies", async () => {
-      const request = vi.fn(async () => new Response("private upstream response", {
-        status: 429, headers: { "retry-after": "60" },
-      }));
+    it("cancels unread error bodies without leaking content or losing retry metadata", async () => {
+      const cancel = vi.fn();
+      const request = vi.fn(async () => new Response(new ReadableStream({
+        start: (controller) => controller.enqueue(new TextEncoder().encode("private upstream response")),
+        cancel,
+      }), { status: 429, headers: { "retry-after": "60" } }));
       await expect(provider.run(request)).rejects.toMatchObject({ status: 429, retryAfterMs: 60_000 });
       await expect(provider.run(request)).rejects.not.toThrow(/private upstream response/);
+      expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not replace the HTTP error when body cancellation fails", async () => {
+      const cancel = vi.fn(async () => { throw new Error("stream cancellation failed"); });
+      const request = vi.fn(async () => new Response(new ReadableStream({ cancel }), { status: 503 }));
+      await expect(provider.run(request)).rejects.toBeInstanceOf(provider.HttpError);
+      expect(cancel).toHaveBeenCalledOnce();
     });
 
     it.each([

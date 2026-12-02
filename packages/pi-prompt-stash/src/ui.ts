@@ -1,4 +1,3 @@
-// Mirrored between Stash and Usage so each extension remains independently installable.
 import type { KeybindingsManager, Theme } from "@earendil-works/pi-coding-agent";
 import { stripTerminalSequences, truncateToWidth, visibleWidth, wrapTextWithAnsi, type Keybinding } from "@earendil-works/pi-tui";
 

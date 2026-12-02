@@ -9,7 +9,6 @@ interface Manifest {
   files: string[];
   pi: { extensions: string[] };
   devDependencies: Record<string, string>;
-  dependencies?: Record<string, string>;
 }
 function readManifest(directory: string): Manifest {
   return JSON.parse(readFileSync(resolve(directory, "package.json"), "utf8")) as Manifest;
@@ -19,11 +18,15 @@ const packages = readdirSync(resolve(root, "packages"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 
 describe("package manifests", () => {
-  it("loads only the root package from project settings, without external usage or paste commands", () => {
+  it("loads only the root package from project settings", () => {
     const settings = JSON.parse(readFileSync(resolve(root, ".pi/settings.json"), "utf8"));
     expect(settings.packages).toEqual([".."]);
   });
-  it("loads every local package exactly once from the root", () => {
+  it("loads the eight retained local packages exactly once from the root", () => {
+    expect([...packages].sort()).toEqual([
+      "pi-codex-fast", "pi-message-timestamps", "pi-prompt-stash", "pi-thinking-views", "pi-tool-views",
+      "pi-usage-codex", "pi-usage-deepseek", "pi-usage-zai",
+    ]);
     const expected = packages.flatMap((name) => {
       const directory = resolve(root, "packages", name);
       return readManifest(directory).pi.extensions.map((entry) => resolve(directory, entry));
@@ -37,14 +40,7 @@ describe("package manifests", () => {
     const manifest = readManifest(directory);
     expect(manifest.name).toBe(name);
     expect(manifest.devDependencies).toEqual(rootManifest.devDependencies);
-    if (manifest.dependencies?.zod) {
-      expect(manifest.dependencies.zod).toBe(rootManifest.dependencies?.zod);
-    }
-    expect(manifest.files).toEqual(expect.arrayContaining(["src", "README.md", "LICENSE"]));
-    for (const path of manifest.files) {
-      expect(["src", "README.md", "LICENSE"].includes(path) || /^\.pi\/[^/]+\.example\.yaml$/.test(path),
-        `${name}: unexpected public package content ${path}`).toBe(true);
-    }
+    expect([...manifest.files].sort()).toEqual(["LICENSE", "README.md", "src"]);
     for (const path of [...manifest.files, ...manifest.pi.extensions]) {
       expect(existsSync(resolve(directory, path)), `${name}: missing ${path}`).toBe(true);
     }

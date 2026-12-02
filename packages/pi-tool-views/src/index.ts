@@ -27,7 +27,8 @@ export default function toolViews(pi: ExtensionAPI): void {
 
   function apply(mode: ViewMode, ctx: ExtensionContext): void {
     views.mode = mode;
-    // Clear per-row expansion overrides when selecting a global view.
+    // Ask Pi to collapse global expansion. Pi 1.7 does not clear per-row
+    // choices when global expansion is already off.
     ctx.ui.setToolsExpanded(false);
     showMode(ctx);
     tui?.invalidate();

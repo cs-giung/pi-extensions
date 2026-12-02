@@ -71,6 +71,20 @@ it("cancels regular Codex requests when selecting OpenAI Spark and restores regu
   handlers.session_shutdown?.({} as never, ctx);
 });
 
+it("labels a first failed load for a mixed-case Spark model as Spark", async () => {
+  vi.useFakeTimers();
+  const handlers: Record<string, Handler> = {};
+  const ctx = { ...createContext(), model: { provider: "openai-codex", id: "test-SPark" } } as ExtensionContext;
+  const load = vi.fn().mockRejectedValue(new CodexUsageHttpError(503, null));
+  codexExtension({ registerCommand: vi.fn(), on: (name: string, handler: Handler) => { handlers[name] = handler; } } as unknown as ExtensionAPI,
+    { loadUsage: load });
+  handlers.session_start?.({} as never, ctx);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(load.mock.calls[0]?.[1]).toBe("test-SPark");
+  expect(ctx.ui.setStatus).toHaveBeenLastCalledWith("usage-codex", "spark error");
+  handlers.session_shutdown?.({} as never, ctx);
+});
+
 for (const provider of providers) {
   describe(provider.key, () => {
     function setup(loadUsage: ReturnType<typeof vi.fn>, hasUI = true) {

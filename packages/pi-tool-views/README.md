@@ -8,7 +8,7 @@ Fold, expand, or hide completed built-in tool text in Pi **without losing Pi's s
 | --- | --- |
 | **Ctrl+O** | Cycle `folded → expanded → hidden → folded` in the main editor |
 | `/tools` | Cycle the same modes |
-| `/tools folded` | Compact completed cards; clear per-row expansion overrides |
+| `/tools folded` | Compact completed cards that are not individually expanded |
 | `/tools expanded` | Full native tool rendering |
 | `/tools hidden` | Hide completed tool text, including errors |
 | Clicking a completed tool | Use Pi's existing per-row expansion toggle inside folded mode |
@@ -16,6 +16,8 @@ Fold, expand, or hide completed built-in tool text in Pi **without losing Pi's s
 There is no persistent footer indicator. After Ctrl+O or a valid `/tools` command, the footer briefly shows `tools: folded`, `tools: expanded`, or `tools: hidden` for two seconds. Further selections replace the text and restart the timeout; startup/reload stays quiet. Running tools remain visible in every mode. Ctrl+O replaces the main editor's original two-state tool expansion with the three-state cycle; it does not perform both actions. `/tools` is an equivalent keyboard-independent control. Alt+O is no longer registered.
 
 The extension follows the effective `app.tools.expand` binding, so a user remapping replaces Ctrl+O here too. Tree navigation and dialogs keep their own bindings (for example, Ctrl+O still cycles `/tree` filters). No personal keybinding file is changed.
+
+Pi 1.7.0 can preserve a card's individual expansion when returning to folded mode: its global collapse action does nothing if global expansion is already off. Click an expanded card again to return it to its compact view.
 
 Default mode is `folded`. Set `PI_TOOL_VIEW_MODE=expanded` or `PI_TOOL_VIEW_MODE=hidden` before starting Pi to change it. Unknown values fall back to folded. Modes are instance-local and reset on reload/session replacement; no settings or session records are written.
 
@@ -36,7 +38,7 @@ pi remove npm:pi-foldable-tools
 pi install ~/git/pi-extensions/packages/pi-tool-views
 ```
 
-Then run `/reload` (or restart Pi). Do not leave the old tool override loaded: otherwise its renderers, execution overrides, and `/tools` command remain in the chain. Also remove separately configured copies if you installed that package in more than one scope. Node.js 22.19+ and Pi 1.6.0 are required.
+Then run `/reload` (or restart Pi). Do not leave the old tool override loaded: otherwise its renderers, execution overrides, and `/tools` command remain in the chain. Also remove separately configured copies if you installed that package in more than one scope. Node.js 22.19+ and Pi 1.7.0 are required.
 
 ## Implementation boundary
 
